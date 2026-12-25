@@ -7,7 +7,8 @@ import { AnimatePresence } from 'framer-motion';
 import Layout from './components/layout/Layout';
 import PageTransition from './components/ui/PageTransition';
 import PageSkeleton from './components/ui/PageSkeleton';
-import ComingSoon from './pages/ComingSoon';
+import MaintenanceGate from './pages/MaintenanceGate';
+import { SiteSettingsProvider, useSiteSettings } from './context/SiteSettingsContext';
 
 // Pages - Core (Immediate Load)
 import Home from './pages/Home';
@@ -29,13 +30,12 @@ import UserPreferences from './components/ui/UserPreferences';
 import SiteMetrics from './components/seo/SiteMetrics';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 
-// Extract routes to use useLocation hook
 function AnimatedRoutes() {
   const location = useLocation();
-  
+
   return (
     <ErrorBoundary>
-      <AnimatePresence 
+      <AnimatePresence
         mode="wait"
         onExitComplete={() => {
           if (location.hash) {
@@ -49,51 +49,45 @@ function AnimatedRoutes() {
         }}
       >
         <Suspense fallback={<PageSkeleton />}>
-        <Routes location={location} key={location.pathname}>
-          <Route path="/" element={<PageTransition><Home /></PageTransition>} />
-          <Route path="/about" element={<PageTransition><About /></PageTransition>} />
-          <Route path="/programs" element={<PageTransition><Programs /></PageTransition>} />
-          <Route path="/ministries" element={<PageTransition><Ministries /></PageTransition>} />
-          <Route path="/contact" element={<PageTransition><Contact /></PageTransition>} />
-          <Route path="/give" element={<PageTransition><Give /></PageTransition>} />
-          <Route path="/media" element={<PageTransition><Media /></PageTransition>} />
-          <Route path="/posts" element={<PageTransition><Posts /></PageTransition>} />
-          <Route path="/posts/:slug" element={<PageTransition><PostTemplate /></PageTransition>} />
-          <Route path="/post/:slug" element={<PageTransition><PostTemplate /></PageTransition>} />
-          <Route path="/journals" element={<Navigate to="/posts" replace />} />
-          <Route path="/privacy" element={<PageTransition><PrivacyPolicy /></PageTransition>} />
-          <Route path="/terms" element={<PageTransition><TermsOfService /></PageTransition>} />
-          <Route path="*" element={<PageTransition><NotFound /></PageTransition>} />
-        </Routes>
-      </Suspense>
-    </AnimatePresence>
-  </ErrorBoundary>
+          <Routes location={location} key={location.pathname}>
+            <Route path="/" element={<PageTransition><Home /></PageTransition>} />
+            <Route path="/about" element={<PageTransition><About /></PageTransition>} />
+            <Route path="/programs" element={<PageTransition><Programs /></PageTransition>} />
+            <Route path="/ministries" element={<PageTransition><Ministries /></PageTransition>} />
+            <Route path="/contact" element={<PageTransition><Contact /></PageTransition>} />
+            <Route path="/give" element={<PageTransition><Give /></PageTransition>} />
+            <Route path="/media" element={<PageTransition><Media /></PageTransition>} />
+            <Route path="/posts" element={<PageTransition><Posts /></PageTransition>} />
+            <Route path="/posts/:slug" element={<PageTransition><PostTemplate /></PageTransition>} />
+            <Route path="/post/:slug" element={<PageTransition><PostTemplate /></PageTransition>} />
+            <Route path="/journals" element={<Navigate to="/posts" replace />} />
+            <Route path="/privacy" element={<PageTransition><PrivacyPolicy /></PageTransition>} />
+            <Route path="/terms" element={<PageTransition><TermsOfService /></PageTransition>} />
+            <Route path="*" element={<PageTransition><NotFound /></PageTransition>} />
+          </Routes>
+        </Suspense>
+      </AnimatePresence>
+    </ErrorBoundary>
   );
 }
 
-// Global feature flag - Set to false when ready to officially launch!
-export const IS_COMING_SOON_MODE = false;
-
-function App() {
+function AppShell() {
+  const { settings } = useSiteSettings();
   const [isUnlocked, setIsUnlocked] = useState(false);
 
   useEffect(() => {
-    // Check local storage
     if (localStorage.getItem('bypassComingSoon') === 'true') {
       setIsUnlocked(true);
     }
 
-    // Check URL parameters for bypass codes
     const params = new URLSearchParams(window.location.search);
-    
-    // Secret unlock code
+
     if (params.get('preview') === 'johia') {
       localStorage.setItem('bypassComingSoon', 'true');
       setIsUnlocked(true);
       window.history.replaceState({}, document.title, window.location.pathname);
     }
-    
-    // Secret lock code
+
     if (params.get('lock') === 'true') {
       localStorage.removeItem('bypassComingSoon');
       setIsUnlocked(false);
@@ -101,28 +95,28 @@ function App() {
     }
   }, []);
 
-  // Intercept all traffic if maintenance mode is ON and user is NOT unlocked
-  if (IS_COMING_SOON_MODE && !isUnlocked) {
-    return (
-      <ThemeProvider>
-        <HelmetProvider>
-          <ComingSoon />
-        </HelmetProvider>
-      </ThemeProvider>
-    );
+  if (settings.maintenance_mode && !isUnlocked) {
+    return <MaintenanceGate />;
   }
 
-  // Normal App Rendering
+  return (
+    <BrowserRouter>
+      <SiteMetrics />
+      <Layout>
+        <AnimatedRoutes />
+        <UserPreferences />
+      </Layout>
+    </BrowserRouter>
+  );
+}
+
+function App() {
   return (
     <ThemeProvider>
       <HelmetProvider>
-        <BrowserRouter>
-          <SiteMetrics />
-          <Layout>
-            <AnimatedRoutes />
-            <UserPreferences />
-          </Layout>
-        </BrowserRouter>
+        <SiteSettingsProvider>
+          <AppShell />
+        </SiteSettingsProvider>
       </HelmetProvider>
     </ThemeProvider>
   );
