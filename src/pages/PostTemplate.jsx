@@ -1,28 +1,41 @@
-import React, { Suspense, useState, useMemo } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import PageMeta from '../components/seo/PageMeta';
 import SectionWrapper from '../components/ui/SectionWrapper';
 import AnimatedSection from '../components/ui/AnimatedSection';
 import TiltCard from '../components/ui/TiltCard';
 import Button from '../components/ui/Button';
 import { cn } from '../lib/utils';
-import { IconArrowLeft, IconArrowRight, IconBrandFacebook, IconBrandInstagram, IconLink, IconCode, IconCheck, IconClock, IconCalendar, IconPin } from '@tabler/icons-react';
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconBrandFacebook,
+  IconBrandInstagram,
+  IconLink,
+  IconCode,
+  IconCheck,
+  IconClock,
+  IconCalendar,
+  IconPin,
+} from '@tabler/icons-react';
+import { useSiteSettings } from '../context/SiteSettingsContext';
+import {
+  estimateReadingTime,
+  fetchCmsPostBySlug,
+  fetchCmsPosts,
+  getBundledPosts,
+} from '../lib/cms';
 
-// Dynamically import all MDX posts
+// Dynamically import bundled MDX components only as offline fallback when body_markdown is absent
 const mdxModules = import.meta.glob('../content/posts/*.mdx');
-const mdxPosts = import.meta.glob('../content/posts/*.mdx', { eager: true });
 
-// --- Helpers ---
 function formatDate(dateVal) {
   if (!dateVal) return '';
   try {
-    let d;
-    if (dateVal instanceof Date) {
-      d = dateVal;
-    } else {
-      const str = String(dateVal).trim();
-      d = new Date(str.includes('T') ? str : `${str}T00:00:00`);
-    }
+    const str = String(dateVal).trim();
+    const d = dateVal instanceof Date ? dateVal : new Date(str.includes('T') ? str : `${str}T00:00:00`);
     if (isNaN(d.getTime())) return String(dateVal);
     return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   } catch {
@@ -33,13 +46,8 @@ function formatDate(dateVal) {
 function formatDateShort(dateVal) {
   if (!dateVal) return '';
   try {
-    let d;
-    if (dateVal instanceof Date) {
-      d = dateVal;
-    } else {
-      const str = String(dateVal).trim();
-      d = new Date(str.includes('T') ? str : `${str}T00:00:00`);
-    }
+    const str = String(dateVal).trim();
+    const d = dateVal instanceof Date ? dateVal : new Date(str.includes('T') ? str : `${str}T00:00:00`);
     if (isNaN(d.getTime())) return String(dateVal);
     return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
   } catch {
@@ -47,18 +55,56 @@ function formatDateShort(dateVal) {
   }
 }
 
-function estimateReadingTime(text) {
-  if (!text) return 1;
-  const words = text.trim().split(/\s+/).length;
-  return Math.max(1, Math.ceil(words / 200));
-}
-
-
+const initialBundled = getBundledPosts();
 
 export default function PostTemplate() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const { settings } = useSiteSettings();
   const [copiedId, setCopiedId] = useState(null);
+
+  const [post, setPost] = useState(() => initialBundled.find((p) => p.slug === slug) || null);
+  const [allPosts, setAllPosts] = useState(initialBundled);
+  const [loading, setLoading] = useState(() => !initialBundled.some((p) => p.slug === slug));
+
+  useEffect(() => {
+    let active = true;
+    const localHit = initialBundled.find((p) => p.slug === slug) || null;
+    setPost(localHit);
+    setLoading(!localHit);
+
+    Promise.all([fetchCmsPostBySlug(slug), fetchCmsPosts()])
+      .then(([resolvedPost, resolvedList]) => {
+        if (!active) return;
+        setPost(resolvedPost);
+        if (Array.isArray(resolvedList) && resolvedList.length > 0) {
+          setAllPosts(resolvedList);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  const fallbackCopy = (text) => {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    try {
+      document.execCommand('copy');
+    } catch (err) {
+      console.error('Fallback copy failed', err);
+    }
+    document.body.removeChild(textarea);
+  };
 
   const handleCopy = (text, id) => {
     const triggerSuccess = () => {
@@ -77,72 +123,36 @@ export default function PostTemplate() {
     }
   };
 
-  const fallbackCopy = (text) => {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.select();
-    try {
-      document.execCommand('copy');
-    } catch (err) {
-      console.error('Fallback copy failed', err);
+  const fallbackMdxPath = useMemo(() => {
+    if (!slug) return null;
+    return Object.keys(mdxModules).find((p) => p.endsWith(`/${slug}.mdx`)) || null;
+  }, [slug]);
+
+  const FallbackMdxContent = useMemo(() => {
+    return fallbackMdxPath && mdxModules[fallbackMdxPath]
+      ? React.lazy(mdxModules[fallbackMdxPath])
+      : null;
+  }, [fallbackMdxPath]);
+
+  const relatedPosts = useMemo(() => {
+    if (!post) return [];
+    const others = allPosts.filter((p) => p && p.slug !== slug);
+    let pool = others.filter((p) => p.category === post.category);
+    if (pool.length < 3) {
+      pool = others;
     }
-    document.body.removeChild(textarea);
-  };
+    return [...pool].sort((a, b) => a.slug.localeCompare(b.slug)).slice(0, 3);
+  }, [slug, post, allPosts]);
 
-  // Find the exact post module path based on the slug
-  let targetPath = null;
-  let frontmatter = null;
-  let rawContent = '';
-
-  for (const path in mdxPosts) {
-    const mod = mdxPosts[path];
-    const fm = mod?.frontmatter || mod?.default?.frontmatter;
-    if (!fm) continue;
-    const inferredSlug = path.split('/').pop().replace('.mdx', '');
-    const currentSlug = fm.slug || inferredSlug;
-
-    if (currentSlug === slug) {
-      targetPath = path;
-      frontmatter = fm;
-      // Grab raw source for reading time estimate
-      rawContent = typeof mod?.default === 'string' ? mod.default : '';
-      break;
-    }
+  if (loading && !post) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background-light dark:bg-background-dark text-gray-500">
+        Loading post...
+      </div>
+    );
   }
 
-  // Lazy load the specific MDX component, memoized to prevent remounting
-  const PostContent = useMemo(() => {
-    return targetPath && mdxModules[targetPath] ? React.lazy(mdxModules[targetPath]) : null;
-  }, [targetPath]);
-
-  // Find related posts (same category, excluding current). Fallback to any post if same-category pool is too small.
-  const relatedPosts = useMemo(() => {
-    if (!frontmatter) return [];
-    const all = Object.keys(mdxPosts)
-      .map(p => {
-        const fm = mdxPosts[p].frontmatter;
-        if (!fm) return null;
-        const inferredSlug = p.split('/').pop().replace('.mdx', '');
-        return { ...fm, slug: fm.slug || inferredSlug };
-      })
-      .filter(p => p && p.slug !== slug);
-
-    // Same category first
-    let pool = all.filter(p => p.category === frontmatter.category);
-    // Fallback to all posts if less than 3 in the same category
-    if (pool.length < 3) {
-      pool = all;
-    }
-    // Stable shuffle using slug as seed
-    pool.sort((a, b) => a.slug.localeCompare(b.slug));
-    return pool.slice(0, 3);
-  }, [slug, frontmatter?.category]);
-
-  if (!targetPath || !PostContent) {
+  if (!post) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-background-light dark:bg-background-dark text-text-dark dark:text-text-light">
         <h1 className="text-4xl font-bold font-heading mb-4">Post Not Found</h1>
@@ -151,14 +161,14 @@ export default function PostTemplate() {
     );
   }
 
-  const readTime = estimateReadingTime(rawContent) || 4; // fallback 4 min
+  const readTime = estimateReadingTime(post.body_markdown || post.excerpt);
 
   return (
     <div className="flex flex-col w-full bg-background-light dark:bg-background-dark min-h-screen">
-      <PageMeta 
-        title={frontmatter.title} 
-        description={frontmatter.excerpt} 
-        image={frontmatter.thumbnail} 
+      <PageMeta
+        title={post.title}
+        description={post.excerpt}
+        image={post.thumbnail}
       />
 
       {/* Breadcrumb Bar — pushed below fixed navbar */}
@@ -168,7 +178,7 @@ export default function PostTemplate() {
           <span>/</span>
           <Link to="/posts" className="hover:text-brand-yellow transition-colors">Journals</Link>
           <span>/</span>
-          <span className="text-gray-600 dark:text-gray-300 truncate max-w-[200px] md:max-w-none">{frontmatter.title}</span>
+          <span className="text-gray-600 dark:text-gray-300 truncate max-w-[200px] md:max-w-none">{post.title}</span>
         </div>
       </div>
 
@@ -178,36 +188,36 @@ export default function PostTemplate() {
         <div className="container mx-auto px-6 relative z-10 text-center max-w-4xl">
           <AnimatedSection variant="fade">
             <div className="flex items-center justify-center gap-3 mb-6 flex-wrap">
-              {frontmatter.pinned && (
+              {post.pinned && (
                 <span className="text-sm font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-full bg-brand-yellow text-text-dark flex items-center gap-1.5 shadow-sm">
                   <IconPin size={14} className="rotate-45" /> Pinned Event
                 </span>
               )}
               <span className="text-sm font-bold uppercase tracking-wider text-brand-yellow bg-brand-yellow/10 px-4 py-2 rounded-full">
-                {frontmatter.category}
+                {post.category}
               </span>
             </div>
             <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold font-heading text-text-light mb-6 tracking-tight drop-shadow-md">
-              {frontmatter.title}
+              {post.title}
             </h1>
-            {frontmatter.excerpt && (
+            {post.excerpt && (
               <p className="text-lg md:text-xl text-gray-300/90 font-sans font-medium max-w-2xl mx-auto mb-8 leading-relaxed">
-                {frontmatter.excerpt}
+                {post.excerpt}
               </p>
             )}
             <div className="flex items-center justify-center gap-6 text-gray-400 font-sans text-sm">
               <span className="flex items-center gap-2">
                 <IconCalendar size={16} />
-                {formatDate(frontmatter.date)}
+                {formatDate(post.date)}
               </span>
               <span className="flex items-center gap-2">
                 <IconClock size={16} />
                 {readTime} min read
               </span>
             </div>
-            {frontmatter.tags && frontmatter.tags.length > 0 && (
+            {post.tags && post.tags.length > 0 && (
               <div className="flex flex-wrap justify-center gap-3 mt-8">
-                {frontmatter.tags.map(tag => (
+                {post.tags.map((tag) => (
                   <span key={tag} className="text-xs font-bold uppercase tracking-wider text-white/70 bg-white/5 border border-white/10 px-3 py-1 rounded-full backdrop-blur-sm">
                     #{tag}
                   </span>
@@ -221,11 +231,18 @@ export default function PostTemplate() {
       {/* Article Body */}
       <SectionWrapper className="max-w-4xl mx-auto px-6 pt-16 pb-24">
         <AnimatedSection variant="fade">
-          {/* Clean & Minimal Article Content */}
           <article className="prose prose-lg md:prose-xl dark:prose-invert prose-headings:font-heading prose-headings:font-extrabold prose-h1:text-brand-yellow prose-h2:text-brand-yellow/90 prose-blockquote:border-brand-yellow prose-blockquote:bg-brand-yellow/5 prose-blockquote:rounded-r-lg prose-blockquote:py-2 prose-blockquote:px-6 prose-blockquote:font-medium prose-blockquote:text-gray-700 dark:prose-blockquote:text-gray-300 prose-a:text-brand-yellow hover:prose-a:text-yellow-400 prose-img:rounded-3xl prose-img:shadow-2xl mx-auto max-w-3xl leading-loose">
-            <Suspense fallback={<div className="text-center py-20 text-gray-500 animate-pulse">Loading content...</div>}>
-              <PostContent />
-            </Suspense>
+            {post.body_markdown ? (
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                {post.body_markdown}
+              </ReactMarkdown>
+            ) : FallbackMdxContent ? (
+              <Suspense fallback={<div className="text-center py-20 text-gray-500 animate-pulse">Loading content...</div>}>
+                <FallbackMdxContent />
+              </Suspense>
+            ) : (
+              <p>{post.excerpt}</p>
+            )}
           </article>
 
           {/* Article Footer - Share Buttons */}
@@ -246,9 +263,9 @@ export default function PostTemplate() {
 
               <button
                 className="w-11 h-11 rounded-full border border-gray-200 dark:border-white/10 flex items-center justify-center text-gray-500 dark:text-gray-400 hover:text-[#E1306C] hover:border-[#E1306C] hover:bg-[#E1306C]/10 transition-all cursor-pointer"
-                onClick={() => window.open(`https://www.instagram.com/johiacubao`, '_blank')}
+                onClick={() => window.open(settings.links.social.instagram, '_blank')}
                 aria-label="Visit Instagram"
-                title="Visit Instagram (@johiacubao)"
+                title={`Visit Instagram (${settings.links.social.instagramHandle})`}
               >
                 <IconBrandInstagram size={18} />
               </button>
@@ -283,7 +300,6 @@ export default function PostTemplate() {
             </div>
           </div>
 
-          {/* Back to Journals */}
           <div className="max-w-3xl mx-auto mt-12 text-center">
             <button
               onClick={() => navigate('/posts')}
@@ -306,22 +322,22 @@ export default function PostTemplate() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                {relatedPosts.map((post) => (
-                  <TiltCard key={post.slug} className="h-full">
-                    <Link to={`/posts/${post.slug}`} className="block h-full">
+                {relatedPosts.map((related) => (
+                  <TiltCard key={related.slug} className="h-full">
+                    <Link to={`/posts/${related.slug}`} className="block h-full">
                       <div className="bg-white dark:bg-[#1a1a1a] rounded-3xl p-8 border border-gray-100 dark:border-white/5 hover:border-brand-yellow/50 transition-all duration-500 group flex flex-col h-full relative overflow-hidden">
                         <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-brand-yellow/10 rounded-full blur-2xl group-hover:bg-brand-yellow/20 transition-all duration-700"></div>
                         <span className="text-xs font-bold uppercase tracking-wider text-brand-yellow bg-brand-yellow/10 px-3 py-1 rounded-full mb-4 w-max">
-                          {post.category}
+                          {related.category}
                         </span>
                         <h3 className="font-bold font-heading text-text-dark dark:text-text-light text-xl mb-3 group-hover:opacity-80 transition-opacity relative z-10">
-                          {post.title}
+                          {related.title}
                         </h3>
                         <p className="text-gray-500 dark:text-gray-400 font-sans text-sm mb-6 flex-grow line-clamp-3 relative z-10">
-                          {post.excerpt}
+                          {related.excerpt}
                         </p>
                         <div className="flex items-center justify-between mt-auto relative z-10">
-                          <span className="text-xs text-gray-400 font-sans">{formatDateShort(post.date)}</span>
+                          <span className="text-xs text-gray-400 font-sans">{formatDateShort(related.date)}</span>
                           <div className="flex items-center font-bold font-sans text-xs uppercase tracking-wider text-brand-yellow group-hover:translate-x-1 transition-transform">
                             Read <IconArrowRight size={14} className="ml-1" />
                           </div>
