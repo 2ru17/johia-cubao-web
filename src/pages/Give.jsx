@@ -10,14 +10,19 @@ import {
   IconCurrencyDollar, 
   IconCoins, 
   IconCopy, 
-  IconCheck,
-  IconX,
-  IconDownload
+  IconCheck
 } from '@tabler/icons-react';
+import { useSiteSettings } from '../context/SiteSettingsContext';
+
+const GIVE_ICON_MAP = {
+  'tithes-current': IconBuildingBank,
+  'tugon-ng-puso': IconSchool,
+  'tithes-dollar': IconCurrencyDollar,
+};
 
 export default function Give() {
+  const { settings } = useSiteSettings();
   const [copiedAccount, setCopiedAccount] = useState(null);
-  const [showQrModal, setShowQrModal] = useState(false);
   const [expandedCards, setExpandedCards] = useState({});
 
   const toggleCard = (id) => {
@@ -30,47 +35,10 @@ export default function Give() {
     setTimeout(() => setCopiedAccount(null), 2000);
   };
 
-  const donationCards = [
-    {
-      id: "tithes-current",
-      title: "Tithes & Offerings",
-      badge: "Current Account",
-      currency: "PHP",
-      icon: IconBuildingBank,
-      desc: "Support our ongoing ministry, Sunday gatherings, and general operations.",
-      bank: "BPI",
-      accountName: "Jesus Our Hope International Assemblies",
-      accountType: "Current Account",
-      accountNumber: "0120-1245-28",
-      rawNumber: "0120124528",
-    },
-    {
-      id: "tugon-ng-puso",
-      title: "Tugon ng Puso",
-      badge: "Youth Scholars",
-      currency: "PHP",
-      icon: IconSchool,
-      desc: "Our scholarship fund dedicated to empowering deserving youth scholars through tuition assistance and mentorship.",
-      bank: "BPI",
-      accountName: "Jesus Our Hope International Assemblies",
-      accountType: "Savings Account",
-      accountNumber: "0123-4711-48",
-      rawNumber: "0123471148",
-    },
-    {
-      id: "tithes-dollar",
-      title: "Tithes & Offerings",
-      badge: "Dollar Account",
-      currency: "USD",
-      icon: IconCurrencyDollar,
-      desc: "For global mission partners, overseas members, and international supporters giving in US Dollars.",
-      bank: "BPI",
-      accountName: "Jesus Our Hope International Assemblies",
-      accountType: "Dollar Account",
-      accountNumber: "0124-0324-07",
-      rawNumber: "0124032407",
-    },
-  ];
+  const donationCards = (settings.links.give?.accounts || []).map((acc) => ({
+    ...acc,
+    icon: GIVE_ICON_MAP[acc.id] || IconBuildingBank,
+  }));
 
   return (
     <div className="flex flex-col w-full bg-background-light dark:bg-background-dark transition-colors duration-500">
@@ -118,7 +86,7 @@ export default function Give() {
                       <Icon size={32} />
                     </div>
 
-                    <h3 className="text-2xl font-bold font-heading text-text-dark dark:text-text-light dark:text-white mb-2 transition-colors">
+                    <h3 className="text-2xl font-bold font-heading text-text-dark dark:text-white mb-2 transition-colors">
                       {card.title}
                     </h3>
                     <p className="text-gray-500 dark:text-gray-400 font-sans text-xs sm:text-sm mb-6 flex-grow leading-relaxed">
@@ -194,7 +162,7 @@ export default function Give() {
                   <IconCoins size={32} />
                 </div>
 
-                <h3 className="text-2xl font-bold font-heading text-text-dark dark:text-text-light dark:text-white mb-2 transition-colors">
+                <h3 className="text-2xl font-bold font-heading text-text-dark dark:text-white mb-2 transition-colors">
                   In Person
                 </h3>
                 <p className="text-gray-500 dark:text-gray-400 font-sans text-xs sm:text-sm mb-6 flex-grow leading-relaxed">
@@ -289,59 +257,6 @@ export default function Give() {
         </div>
       </section>
 
-      {/* QR Code Fullscreen Modal */}
-      <AnimatePresence>
-        {showQrModal && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
-            onClick={() => setShowQrModal(false)}
-          >
-            <motion.div 
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              transition={{ type: "spring", bounce: 0.4, duration: 0.6 }}
-              className="relative max-w-md w-full bg-white dark:bg-background-dark p-2 rounded-3xl shadow-2xl overflow-hidden"
-              onClick={(e) => e.stopPropagation()} // Prevent clicking modal from closing it
-            >
-              {/* Close Button */}
-              <button 
-                onClick={() => setShowQrModal(false)}
-                className="absolute top-4 right-4 bg-black/50 hover:bg-black p-2 rounded-full text-white transition-colors z-10"
-              >
-                <IconX size={24} />
-              </button>
-              
-              {/* Image */}
-              <img loading="lazy" 
-                src="/images/general/outside.png" 
-                alt="GCash QR Code Zoomed" 
-                className="w-full h-auto aspect-square object-cover rounded-2xl" 
-              />
-              
-              <div className="p-6 pb-2 text-center">
-                <h3 className="text-xl font-bold font-heading text-text-dark dark:text-white mb-2">Official GCash QR</h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Scan this code using your GCash app to send your tithes and offerings.</p>
-              </div>
-              
-              <div className="px-6 pb-6 pt-4 text-center">
-                <a 
-                  href="/images/general/outside.png" 
-                  download="johia-gcash-qr.png"
-                  className="inline-flex items-center justify-center gap-2 bg-brand-yellow text-white font-bold tracking-wide uppercase text-sm px-6 py-3 rounded-full hover:bg-brand-yellow/90 hover:shadow-lg hover:scale-105 transition-all"
-                >
-                  <IconDownload size={20} />
-                  Save QR Code
-                </a>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      
     </div>
   );
 }

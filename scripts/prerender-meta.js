@@ -83,6 +83,59 @@ function writePage(routePath, html) {
   fs.writeFileSync(targetFile, html, 'utf-8');
 }
 
+function readLocalEnvFile(filePath) {
+  const vars = {};
+  if (!fs.existsSync(filePath)) return vars;
+  const raw = fs.readFileSync(filePath, 'utf-8');
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    let val = trimmed.slice(eqIdx + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    vars[key] = val;
+  }
+  return vars;
+}
+
+function phpSingleQuote(str = '') {
+  return `'${String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+}
+
+function writeOgConfigPhp() {
+  const dotEnv = {
+    ...readLocalEnvFile(path.join(rootDir, '.env')),
+    ...readLocalEnvFile(path.join(rootDir, '.env.production')),
+  };
+  const supabaseUrl = (process.env.VITE_SUPABASE_URL || dotEnv.VITE_SUPABASE_URL || '').trim();
+  const supabaseKey = (
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    dotEnv.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    dotEnv.VITE_SUPABASE_ANON_KEY ||
+    ''
+  ).trim();
+
+  const phpContent = [
+    '<?php',
+    '// Auto-generated during Vite build — blocked from HTTP by .htaccess.',
+    'declare(strict_types=1);',
+    '',
+    'return [',
+    `  'SUPABASE_URL' => ${phpSingleQuote(supabaseUrl)},`,
+    `  'SUPABASE_ANON_KEY' => ${phpSingleQuote(supabaseKey)},`,
+    '];',
+    '',
+  ].join('\n');
+
+  fs.writeFileSync(path.join(distDir, 'og-config.php'), phpContent, 'utf-8');
+  console.log('  ✓ Generated dist/og-config.php for dynamic post OG previews');
+}
+
 export function runPrerender() {
   const indexHtmlPath = path.join(distDir, 'index.html');
   if (!fs.existsSync(indexHtmlPath)) {
@@ -206,6 +259,7 @@ export function runPrerender() {
     }
   }
 
+  writeOgConfigPhp();
   console.log('✅ Static Open Graph pre-rendering complete!');
 }
 

@@ -13,9 +13,25 @@
 
 # Block access to hidden files and sensitive dotfiles
 <FilesMatch "^\.">
-  Order allow,deny
-  Deny from all
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
 </FilesMatch>
+
+# Block direct HTTP access to build-generated Supabase OG config
+<Files "og-config.php">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</Files>
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
@@ -24,6 +40,10 @@
   # Custom Error Pages
   ErrorDocument 403 /403.html
   ErrorDocument 500 /500.html
+
+  # Dynamic Open Graph meta previews for social crawlers on /posts/<slug>
+  RewriteCond %{HTTP_USER_AGENT} (facebookexternalhit|Facebot|Twitterbot|Discordbot|Slackbot|WhatsApp|LinkedInBot|TelegramBot) [NC]
+  RewriteRule ^posts/([a-z0-9-]+)/?$ /og-post.php?slug=$1 [L,QSA]
 
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f

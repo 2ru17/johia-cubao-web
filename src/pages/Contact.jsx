@@ -4,8 +4,11 @@ import AnimatedSection from '../components/ui/AnimatedSection';
 import Button from '../components/ui/Button';
 import Toast from '../components/ui/Toast';
 import { IconMapPin, IconClock, IconPhone, IconBrandFacebook } from '@tabler/icons-react';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
 export default function Contact() {
+  const { settings } = useSiteSettings();
+  const { social, contact } = settings.links;
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
   const [botcheck, setBotcheck] = useState(false);
   const [status, setStatus] = useState(null);
@@ -27,7 +30,7 @@ export default function Contact() {
     try {
       const accessKey = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY;
       if (!accessKey) {
-        throw new Error("Contact form service is currently not configured. Please contact us directly at johiacubao.info@gmail.com.");
+        throw new Error(`Contact form service is currently not configured. Please contact us directly at ${contact.email}.`);
       }
       const response = await fetch("https://api.web3forms.com/submit", {
         method: "POST",
@@ -97,7 +100,7 @@ export default function Contact() {
                   </div>
                   <div className="flex flex-col justify-center pt-1">
                     <h4 className="font-heading font-extrabold text-xl mb-1">Our Location</h4>
-                    <p className="text-gray-600 dark:text-gray-300 font-sans text-lg">#15 Cambridge St. Cubao, Quezon City, Philippines</p>
+                    <p className="text-gray-600 dark:text-gray-300 font-sans text-lg">{contact.address}</p>
                   </div>
                 </div>
 
@@ -107,7 +110,7 @@ export default function Contact() {
                   </div>
                   <div className="flex flex-col justify-center pt-1">
                     <h4 className="font-heading font-extrabold text-xl mb-1">Office Hours</h4>
-                    <p className="text-gray-600 dark:text-gray-300 font-sans text-lg">Tuesdays to Thursdays (9AM to 6PM)</p>
+                    <p className="text-gray-600 dark:text-gray-300 font-sans text-lg">{contact.officeHours}</p>
                   </div>
                 </div>
 
@@ -117,7 +120,7 @@ export default function Contact() {
                   </div>
                   <div className="flex flex-col justify-center pt-1">
                     <h4 className="font-heading font-extrabold text-xl mb-1">Phone Number</h4>
-                    <p className="text-gray-600 dark:text-gray-300 font-sans text-lg">270018356</p>
+                    <p className="text-gray-600 dark:text-gray-300 font-sans text-lg">{contact.phone}</p>
                   </div>
                 </div>
 
@@ -128,7 +131,7 @@ export default function Contact() {
                   <div className="flex flex-col justify-center pt-1">
                     <h4 className="font-heading font-extrabold text-xl mb-1">Message Us</h4>
                     <p className="text-gray-600 dark:text-gray-300 font-sans text-lg">
-                      <a href="https://facebook.com/johiacubaoph" target="_blank" rel="noopener noreferrer" className="hover:text-[#1877F2] hover:underline transition-colors">
+                      <a href={social.facebook} target="_blank" rel="noopener noreferrer" className="hover:text-[#1877F2] hover:underline transition-colors">
                         JOHIA Cubao Facebook Page
                       </a>
                     </p>
@@ -141,7 +144,7 @@ export default function Contact() {
                   </div>
                   <div className="flex flex-col justify-center pt-1">
                     <h4 className="font-heading font-extrabold text-xl mb-1">Service Schedule</h4>
-                    <p className="text-gray-600 dark:text-gray-300 font-sans text-lg">Sundays, 10AM</p>
+                    <p className="text-gray-600 dark:text-gray-300 font-sans text-lg">{contact.serviceSchedule}</p>
                   </div>
                 </div>
               </div>

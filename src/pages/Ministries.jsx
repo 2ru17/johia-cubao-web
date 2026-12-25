@@ -7,6 +7,7 @@ import TiltCard from '../components/ui/TiltCard';
 import PaintFrameBackground from '../components/ui/PaintFrameBackground';
 import ImageLightbox from '../components/ui/ImageLightbox';
 import { motion, LayoutGroup } from 'framer-motion';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
 const lifeMinistries = [
   { 
@@ -61,6 +62,8 @@ const lifeMinistries = [
 ];
 
 export default function Ministries() {
+  const { settings } = useSiteSettings();
+  const { ministries: ministryLinks } = settings.links;
   const [activeGallery, setActiveGallery] = useState(null);
 
   return (
@@ -143,7 +146,7 @@ export default function Ministries() {
             </AnimatedSection>
 
             <div className="text-center relative z-20">
-              <Button variant="solid" href="https://forms.gle/m7bG335UM4sdxx5V9" target="_blank" className="transition-all shadow-xl px-12 py-5 text-xl bg-text-dark text-white hover:bg-black dark:bg-brand-yellow dark:text-text-dark dark:hover:bg-brand-yellow/90 rounded-full border-none">
+              <Button variant="solid" href={ministryLinks.joinGroupUrl} target="_blank" className="transition-all shadow-xl px-12 py-5 text-xl bg-text-dark text-white hover:bg-black dark:bg-brand-yellow dark:text-text-dark dark:hover:bg-brand-yellow/90 rounded-full border-none">
                 Join a Group
               </Button>
             </div>
@@ -185,7 +188,7 @@ export default function Ministries() {
               image: "/images/ministries/ministry-technicals-team.jpg", 
               color: "#434343",
               portal: {
-                url: "https://tech.johiacubao.com/",
+                url: ministryLinks.techPortalUrl,
                 label: "Enter Tech Booth",
                 badge: "RUN THE SUNDAY SHOW",
                 tagline: "SOUND // LIGHTS // BROADCAST",
@@ -198,7 +201,7 @@ export default function Ministries() {
               image: "/images/ministries/ministry-creatives-team.jpg", 
               color: "#ff9900",
               portal: {
-                url: "https://creatives.johiacubao.com/",
+                url: ministryLinks.creativesPortalUrl,
                 label: "Visit Creative Studio",
                 badge: "WE SHAPE THE VIBE",
                 tagline: "PHOTO // REELS // DESIGN",
@@ -243,7 +246,7 @@ export default function Ministries() {
         <div className="py-24 text-center bg-white dark:bg-background-dark border-t border-gray-100">
            <AnimatedSection variant="fade">
               <h3 className="text-3xl font-heading font-extrabold text-text-dark dark:text-text-light mb-8">Ready to serve the Lord?</h3>
-              <Button variant="solid" href="https://forms.gle/2fQkXUqxVWYwbfv98" target="_blank" className="px-12 py-5 text-xl shadow-md transition-all">
+              <Button variant="solid" href={ministryLinks.volunteerFormUrl} target="_blank" className="px-12 py-5 text-xl shadow-md transition-all">
                 Learn More
               </Button>
            </AnimatedSection>
