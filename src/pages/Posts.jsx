@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDebounce } from 'use-debounce';
 import PageMeta from '../components/seo/PageMeta';
@@ -7,8 +7,9 @@ import SectionWrapper from '../components/ui/SectionWrapper';
 import TiltCard from '../components/ui/TiltCard';
 import EmptyState from '../components/ui/EmptyState';
 import Button from '../components/ui/Button';
-import { IconArrowRight, IconSearch, IconChevronLeft, IconChevronRight, IconChevronDown, IconClock, IconPin } from '@tabler/icons-react';
+import { IconArrowRight, IconSearch, IconChevronLeft, IconChevronRight, IconChevronDown, IconPin } from '@tabler/icons-react';
 import { cn } from '../lib/utils';
+import { fetchCmsPosts, getBundledPosts } from '../lib/cms';
 
 // --- Helpers ---
 function formatDateShort(dateVal) {
@@ -28,24 +29,7 @@ function formatDateShort(dateVal) {
   }
 }
 
-// Dynamically load all MDX posts and their frontmatter
-const mdxPosts = import.meta.glob('../content/posts/*.mdx', { eager: true });
-const allPosts = Object.keys(mdxPosts)
-  .map(path => {
-    const mod = mdxPosts[path];
-    const fm = mod?.frontmatter || mod?.default?.frontmatter;
-    if (!fm) return null;
-    const inferredSlug = path.split('/').pop().replace('.mdx', '');
-    return { ...fm, slug: fm.slug || inferredSlug };
-  })
-  .filter(Boolean)
-  .sort((a, b) => {
-    if (a?.pinned && !b?.pinned) return -1;
-    if (!a?.pinned && b?.pinned) return 1;
-    const timeA = a?.date ? new Date(a.date).getTime() || 0 : 0;
-    const timeB = b?.date ? new Date(b.date).getTime() || 0 : 0;
-    return timeB - timeA;
-  });
+const initialBundledPosts = getBundledPosts();
 
 const moodStyles = {
   joy: {
@@ -91,6 +75,7 @@ const moodStyles = {
 };
 
 export default function Posts() {
+  const [allPosts, setAllPosts] = useState(initialBundledPosts);
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm] = useDebounce(searchTerm, 300);
   const [selectedTag, setSelectedTag] = useState('All Tags');
@@ -99,6 +84,18 @@ export default function Posts() {
   const [showFilters, setShowFilters] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const postsPerPage = 7;
+
+  useEffect(() => {
+    let active = true;
+    fetchCmsPosts().then((remote) => {
+      if (active && Array.isArray(remote) && remote.length > 0) {
+        setAllPosts(remote);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Extract all unique tags and categories from posts
   const tagFrequencies = allPosts
