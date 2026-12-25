@@ -11,11 +11,11 @@ const navLinks = [
   { name: 'Programs', path: '/programs' },
   { name: 'Ministries', path: '/ministries' },
   { name: 'Brew', path: '/give' },
-  { 
-    name: 'Media', 
-    path: '/media',
+  {
+    name: 'Posts',
+    path: '/posts',
     subLinks: [
-      { name: 'Posts', path: '/posts' }
+      { name: 'Media', path: '/media' }
     ]
   },
 ];
@@ -49,6 +49,17 @@ export default function Navbar() {
   const toggleMenu = () => setIsOpen(!isOpen);
   const closeMenu = () => setIsOpen(false);
 
+  const isLinkActive = (link) => {
+    if (link.path === '/') return location.pathname === '/';
+    if (location.pathname === link.path || location.pathname.startsWith(`${link.path}/`)) {
+      return true;
+    }
+    if (link.subLinks?.some((sub) => location.pathname === sub.path || location.pathname.startsWith(`${sub.path}/`))) {
+      return true;
+    }
+    return false;
+  };
+
   return (
     <motion.header 
       variants={{
@@ -79,7 +90,7 @@ export default function Navbar() {
                 to={link.path}
                 className={cn(
                   "font-sans text-sm font-semibold transition-all duration-300 hover:text-brand-yellow hover:-translate-y-0.5 flex items-center gap-1",
-                  location.pathname === link.path ? "text-brand-yellow" : "text-text-light"
+                  isLinkActive(link) ? "text-brand-yellow" : "text-text-light"
                 )}
               >
                 {link.name}
@@ -101,14 +112,14 @@ export default function Navbar() {
             </div>
           ))}
           
-          <button onClick={toggleTheme} className="text-text-light hover:text-brand-yellow transition-colors p-2 rounded-full hover:bg-white/10">
+          <button onClick={toggleTheme} aria-label="Toggle theme" className="text-text-light hover:text-brand-yellow transition-colors p-2 rounded-full hover:bg-white/10">
             {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
           </button>
         </nav>
 
         {/* Mobile Toggle & Theme */}
         <div className="flex items-center gap-4 lg:hidden z-50 relative">
-          <button onClick={toggleTheme} className="text-text-light hover:text-brand-yellow transition-colors p-2">
+          <button onClick={toggleTheme} aria-label="Toggle theme" className="text-text-light hover:text-brand-yellow transition-colors p-2">
             {theme === 'dark' ? <Sun size={24} /> : <Moon size={24} />}
           </button>
           <button 
@@ -116,7 +127,7 @@ export default function Navbar() {
             onClick={toggleMenu}
             aria-label="Toggle menu"
           >
-            {isOpen ? <X size={32} className="text-text-dark dark:text-text-light dark:text-white" /> : <Menu size={32} className="text-text-light hover:text-brand-yellow" />}
+            {isOpen ? <X size={32} className="text-text-dark dark:text-white" /> : <Menu size={32} className="text-text-light hover:text-brand-yellow" />}
           </button>
         </div>
 
@@ -141,7 +152,7 @@ export default function Navbar() {
                 onClick={closeMenu}
                 className={cn(
                   "font-heading font-extrabold text-2xl tracking-wide transition-all duration-300 hover:text-brand-yellow",
-                  location.pathname === link.path ? "text-brand-yellow" : "text-text-dark dark:text-text-light"
+                  isLinkActive(link) ? "text-brand-yellow" : "text-text-dark dark:text-text-light"
                 )}
               >
                 {link.name}
