@@ -6,7 +6,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const webRoot = path.resolve(__dirname, '..');
 const postsDir = path.join(webRoot, 'src', 'content', 'posts');
-const mediaPagePath = path.join(webRoot, 'src', 'pages', 'Media.jsx');
+const galleryDataPath = path.join(webRoot, 'src', 'data', 'defaultGalleryPhotos.js');
 const outputSqlPath = path.resolve(
   webRoot,
   '..',
@@ -93,13 +93,13 @@ function toTimestamptz(dateStr) {
   return `${s}T02:00:00Z`;
 }
 
-function extractGalleryPhotos(mediaSource) {
-  const arrayMatch = mediaSource.match(/const\s+communityPhotos\s*=\s*\[([\s\S]*?)\];/);
+function extractGalleryPhotos(gallerySource) {
+  const arrayMatch = gallerySource.match(/export\s+const\s+defaultGalleryPhotos\s*=\s*\[([\s\S]*?)\];/);
   if (!arrayMatch) {
-    throw new Error('Could not locate communityPhotos array in src/pages/Media.jsx');
+    throw new Error('Could not locate defaultGalleryPhotos array in src/data/defaultGalleryPhotos.js');
   }
   const body = arrayMatch[1];
-  const itemRegex = /\{\s*src:\s*"([^"]+)"\s*,\s*category:\s*"([^"]+)"\s*,\s*alt:\s*"([^"]*)"\s*\}/g;
+  const itemRegex = /\{\s*src:\s*"([^"]+)"\s*,\s*category:\s*"([^"]+)"\s*,\s*alt:\s*"([^"]*)"(?:\s*,\s*caption:\s*"([^"]*)")?\s*\}/g;
   const photos = [];
   let m;
   while ((m = itemRegex.exec(body)) !== null) {
@@ -107,7 +107,7 @@ function extractGalleryPhotos(mediaSource) {
       image_url: m[1],
       category: ALLOWED_GALLERY_CATEGORIES.has(m[2]) ? m[2] : 'Community',
       alt_text: m[3],
-      caption: '',
+      caption: m[4] || '',
     });
   }
   return photos;
@@ -214,8 +214,8 @@ function main() {
     };
   });
 
-  const mediaSource = fs.readFileSync(mediaPagePath, 'utf-8');
-  const galleryPhotos = extractGalleryPhotos(mediaSource);
+  const gallerySource = fs.readFileSync(galleryDataPath, 'utf-8');
+  const galleryPhotos = extractGalleryPhotos(gallerySource);
 
   const lines = [];
   lines.push('-- ============================================================================');
