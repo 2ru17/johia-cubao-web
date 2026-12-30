@@ -25,7 +25,7 @@
     "react-dom": "^19.2.8",
     "react-helmet-async": "^3.0.0",
     "react-markdown": "^10.1.0",
-    "react-router-dom": "^7.18.3",
+    "react-router-dom": "^7.18.8",
     "remark-frontmatter": "^5.0.0",
     "remark-gfm": "^4.0.1",
     "remark-mdx-frontmatter": "^5.2.0",
@@ -40,16 +40,18 @@
     "@tailwindcss/typography": "^0.5.20",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
-    "@vitejs/plugin-react": "^6.1.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "oxlint": "^1.81.0",
     "sharp": "^0.35.5",
-    "vite": "^8.3.3",
+    "vite": "^8.4.6",
     "vite-plugin-image-optimizer": "^2.0.3"
   },
   "overrides": {
     "source-map-js": "^1.2.2",
     "toml": "^5.0.1",
-    "postcss-selector-parser": "^7.1.6",
+    "postcss-selector-parser": "^7.1.8",
+    "cross-spawn": "^7.1.1",
+    "semver": "^7.8.6",
     "braces": "^3.0.3"
   }
 }
